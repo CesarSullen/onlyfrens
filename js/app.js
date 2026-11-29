@@ -320,7 +320,7 @@ initPullToRefresh({
   canPull: () =>
     !bottomNav.hidden &&
     !viewingUser &&
-    !document.querySelector(".sheet-overlay, #modal-ui.active"),
+    !document.querySelector(".sheet-overlay, .image-viewer, #modal-ui.active"),
   onRefresh: refreshCurrent,
 });
 
