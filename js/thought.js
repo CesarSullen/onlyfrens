@@ -28,7 +28,8 @@ export function addCloudHTML({ mini = false, tag = "button", id = "thought-add" 
 
 // A vinyl with the cover in its label, and the song and artist next to it.
 function musicRowHTML(music) {
-  return `<span class="thought-music"><span class="vinyl" role="button" aria-label="Reproducir o pausar" style="--art: url('${escapeHTML(music.artwork)}')"></span><span class="thought-song"><b>${escapeHTML(music.name)}</b>${escapeHTML(music.artist)}</span></span>`;
+  const line = (text) => `<span class="marquee-track"><span>${escapeHTML(text)}</span></span>`;
+  return `<span class="thought-music"><span class="vinyl" role="button" aria-label="Reproducir o pausar" style="--art: url('${escapeHTML(music.artwork)}')"></span><span class="thought-song"><b class="marquee">${line(music.name)}</b><span class="marquee">${line(music.artist)}</span></span></span>`;
 }
 
 // Apple asks for a link to the song and credit for the preview wherever it plays.
@@ -37,12 +38,68 @@ export function musicCreditHTML(music) {
   return `<a class="thought-credit" href="${escapeHTML(music.url)}" target="_blank" rel="noopener noreferrer">${icon("vinyl-record", "regular")}Escuchar en Apple Music · Vista previa cortesía de iTunes</a>`;
 }
 
-const artColors = new Map();
+const artPalettes = new Map();
+const PALETTE_SIZE = 16;
+const MIN_COLOR_GAP = 110;
+const MIN_CONTRAST = 2.5;
+const SCROLL_SPEED = 28;
 
-// Average color of the cover, weighted toward vivid pixels; null when the image can't be read.
-function artColor(url) {
-  if (!artColors.has(url)) {
-    artColors.set(
+function luminance([r, g, b]) {
+  const [lr, lg, lb] = [r, g, b].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+function contrast(a, b) {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+// White or near black text, whichever reads better on the worst of the colors, with that contrast ratio.
+function inkFor(colors) {
+  const lums = colors.map(luminance);
+  const worst = (ink) => Math.min(...lums.map((lum) => contrast(lum, ink)));
+  const [white, dark] = [worst(1), worst(0.01)];
+  return white >= dark ? { ink: "#fff", ratio: white } : { ink: "#15151a", ratio: dark };
+}
+
+// The two most present colors of the cover, favoring vivid pixels, as they appear in the image.
+function paletteFrom(data) {
+  const buckets = new Map();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    const vivid = Math.max(r, g, b) - Math.min(r, g, b) + 24;
+    const key = ((r >> 6) << 4) | ((g >> 6) << 2) | (b >> 6);
+    const bucket = buckets.get(key) ?? { r: 0, g: 0, b: 0, weight: 0 };
+    bucket.r += r * vivid;
+    bucket.g += g * vivid;
+    bucket.b += b * vivid;
+    bucket.weight += vivid;
+    buckets.set(key, bucket);
+  }
+  const ranked = [...buckets.values()]
+    .sort((x, y) => y.weight - x.weight)
+    .map((bucket) => [bucket.r, bucket.g, bucket.b].map((sum) => Math.round(sum / bucket.weight)));
+  if (!ranked.length) return null;
+  const first = ranked[0];
+  const second = ranked.find((color) => Math.hypot(...color.map((v, i) => v - first[i])) > MIN_COLOR_GAP) ?? first;
+  let colors = [first, second];
+  let { ink, ratio } = inkFor(colors);
+  // No text color reads over both ends, so the cloud keeps only the main color.
+  if (ratio < MIN_CONTRAST) {
+    colors = [first, first];
+    ({ ink } = inkFor([first]));
+  }
+  const [a, b] = colors.map((color) => `rgb(${color.join(" ")})`);
+  return { a, b, ink };
+}
+
+// Colors for the cloud from the cover; null when the image can't be read.
+function artPalette(url) {
+  if (!artPalettes.has(url)) {
+    artPalettes.set(
       url,
       new Promise((resolve) => {
         const img = new Image();
@@ -50,19 +107,10 @@ function artColor(url) {
         img.onload = () => {
           try {
             const canvas = document.createElement("canvas");
-            canvas.width = canvas.height = 8;
+            canvas.width = canvas.height = PALETTE_SIZE;
             const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, 8, 8);
-            const data = ctx.getImageData(0, 0, 8, 8).data;
-            let r = 0, g = 0, b = 0, weight = 0;
-            for (let i = 0; i < data.length; i += 4) {
-              const vivid = Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) + 10;
-              r += data[i] * vivid;
-              g += data[i + 1] * vivid;
-              b += data[i + 2] * vivid;
-              weight += vivid;
-            }
-            resolve(`rgb(${Math.round(r / weight)} ${Math.round(g / weight)} ${Math.round(b / weight)})`);
+            ctx.drawImage(img, 0, 0, PALETTE_SIZE, PALETTE_SIZE);
+            resolve(paletteFrom(ctx.getImageData(0, 0, PALETTE_SIZE, PALETTE_SIZE).data));
           } catch {
             resolve(null);
           }
@@ -72,14 +120,33 @@ function artColor(url) {
       }),
     );
   }
-  return artColors.get(url);
+  return artPalettes.get(url);
 }
 
-// Clouds with a song take the main color of its cover.
+// Long titles and artists slide through in a loop: a copy follows the text and the track moves one copy to the left.
+function scrollLongSongs(root) {
+  root.querySelectorAll(".marquee:not(.scrolling)").forEach((box) => {
+    const track = box.firstElementChild;
+    if (!box.clientWidth || track.scrollWidth <= box.clientWidth) return;
+    const copy = track.firstElementChild.cloneNode(true);
+    copy.setAttribute("aria-hidden", "true");
+    track.append(copy);
+    box.classList.add("scrolling");
+    const shift = track.firstElementChild.offsetWidth;
+    box.style.setProperty("--marquee-shift", `${shift}px`);
+    box.style.setProperty("--marquee-time", `${(shift / SCROLL_SPEED).toFixed(1)}s`);
+  });
+}
+
+// Clouds with a song take the two main colors of its cover, and long song names start sliding.
 export function tintClouds(root = document) {
+  document.fonts.ready.then(() => requestAnimationFrame(() => scrollLongSongs(root)));
   root.querySelectorAll(".thought-cloud[data-art]").forEach(async (el) => {
-    const color = await artColor(el.dataset.art);
-    if (color) el.style.setProperty("--cloud-tint", color);
+    const palette = await artPalette(el.dataset.art);
+    if (!palette) return;
+    el.style.setProperty("--cloud-a", palette.a);
+    el.style.setProperty("--cloud-b", palette.b);
+    el.style.setProperty("--cloud-ink", palette.ink);
   });
 }
 
