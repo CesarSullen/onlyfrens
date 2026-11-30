@@ -23,6 +23,8 @@ let pending = new Set();
 // Photos start uploading once compressed; publishing reuses the uploaded url.
 let uploads = new Map();
 let onPublishedCallback = null;
+// Removes the drag and paste listeners that live on the document while the composer is open.
+let documentListeners = null;
 
 // Who may see the post ({ mode: "hide" | "only", ids }) and whether it is an anonymous hashtag post.
 let audience = null;
@@ -98,6 +100,11 @@ function composerHTML() {
         </div>
 
         <input type="file" id="composer-file-input" accept="image/*" multiple hidden />
+
+        <div class="composer-drop" id="composer-drop" aria-hidden="true">
+          <img class="composer-drop-art" src="assets/composer/drop-image.svg" alt="" />
+          <p class="composer-drop-text">Suelta la imagen aquí</p>
+        </div>
       </div>
     </div>
   `;
@@ -198,6 +205,8 @@ function closeComposer() {
   document.activeElement?.blur();
   closeSheet(document.getElementById("composer-overlay"));
   document.removeEventListener("keydown", onComposerKey);
+  documentListeners?.abort();
+  documentListeners = null;
   document.getElementById("composer-fab")?.classList.remove("open");
   selectedFiles.forEach(discardUpload);
   selectedFiles = [];
@@ -520,15 +529,97 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
     fileInput.click();
   });
 
-  fileInput.addEventListener("change", () => {
+  // Photos can come from the picker, a drop or a paste.
+  function addImages(list) {
+    const images = Array.from(list).filter((file) => file.type.startsWith("image/"));
+    if (images.length === 0) {
+      showToast("Solo se pueden agregar imágenes");
+      return;
+    }
+    if (thought) {
+      showToast("Un pensamiento no lleva fotos");
+      return;
+    }
     const remaining = MAX_IMAGES - selectedFiles.length;
-    const newFiles = Array.from(fileInput.files).slice(0, remaining);
+    if (remaining <= 0) {
+      showToast(`Máximo ${MAX_IMAGES} imágenes`);
+      return;
+    }
+    const newFiles = images.slice(0, remaining);
     selectedFiles.push(...newFiles);
     newFiles.forEach((file) => compressInBackground(file, imagesContainer));
     renderImagePreviews(imagesContainer);
     updatePublishState();
+  }
+
+  fileInput.addEventListener("change", () => {
+    addImages(fileInput.files);
     fileInput.value = "";
   });
+
+  const dropEl = document.getElementById("composer-drop");
+  const hasFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+  // Another sheet on top of the composer keeps its own paste and drop behavior.
+  const covered = () => document.querySelector(".sheet-overlay:not(#composer-overlay)") !== null;
+  let dragDepth = 0;
+
+  documentListeners = new AbortController();
+  const { signal } = documentListeners;
+
+  // Dragging also fires enter and leave for every child, so the depth tells when the pointer really left.
+  document.addEventListener(
+    "dragenter",
+    (e) => {
+      if (!hasFiles(e) || covered()) return;
+      e.preventDefault();
+      dragDepth += 1;
+      if (!thought && selectedFiles.length < MAX_IMAGES) dropEl.classList.add("active");
+    },
+    { signal },
+  );
+
+  document.addEventListener(
+    "dragover",
+    (e) => {
+      if (hasFiles(e) && !covered()) e.preventDefault();
+    },
+    { signal },
+  );
+
+  document.addEventListener(
+    "dragleave",
+    (e) => {
+      if (!hasFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dropEl.classList.remove("active");
+    },
+    { signal },
+  );
+
+  document.addEventListener(
+    "drop",
+    (e) => {
+      if (!hasFiles(e) || covered()) return;
+      e.preventDefault();
+      dragDepth = 0;
+      dropEl.classList.remove("active");
+      addImages(e.dataTransfer.files);
+    },
+    { signal },
+  );
+
+  // Only a pasted image is handled here; pasting text keeps working as usual.
+  document.addEventListener(
+    "paste",
+    (e) => {
+      if (covered()) return;
+      const images = Array.from(e.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
+      if (images.length === 0) return;
+      e.preventDefault();
+      addImages(images);
+    },
+    { signal },
+  );
 
   if (startThought) setThoughtMode(true);
   textEl.value = text.slice(0, textLimit);

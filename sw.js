@@ -1,4 +1,4 @@
-const CACHE_NAME = "onlyfrens-v0.1.2";
+const CACHE_NAME = "onlyfrens-v0.2.0";
 const IMAGE_CACHE = "onlyfrens-images";
 const SHARE_CACHE = "onlyfrens-share";
 const MAX_IMAGES = 150;
@@ -58,6 +58,7 @@ const ASSETS = [
   "./js/music-picker.js",
   "./js/utils.js",
   "./assets/opengraph/logo-blue.svg",
+  "./assets/composer/drop-image.svg",
   "./assets/rewards/verified_blue.svg",
   "./assets/rewards/verified_gold.svg",
   "./assets/rewards/verified_purple.svg",
