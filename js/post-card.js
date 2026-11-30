@@ -1,5 +1,5 @@
 import { likePost, unlikePost, repost, undoRepost, deletePost, setThought, getUserId } from "./api.js";
-import { showToast, showConfirm, showActions, undoable, formatPostTime, haptic, replay, escapeHTML } from "./utils.js";
+import { showToast, showActions, undoable, formatPostTime, haptic, replay, escapeHTML } from "./utils.js";
 import { icon } from "./icons.js";
 import { verifiedBadgeHTML } from "./verified.js";
 import { avatarSrc } from "./avatar.js";
@@ -111,7 +111,7 @@ export function postCardHTML(post) {
       : "";
 
   return `
-    <article class="post-card fade-in" data-post-id="${escapeHTML(post.id)}" data-sig="${escapeHTML(signature)}" data-created="${escapeHTML(post.created_at)}" data-is-repost="${post.is_repost}" data-anonymous="${anonymous}" data-downloadable="${downloadable}" data-mine="${Boolean(post.is_mine)}" data-thought="${isThought}" data-can-thought="${canThought}" data-lifetime="${content.lifetime_hours ?? 24}" data-stats="${hasStats}">
+    <article class="post-card fade-in" data-post-id="${escapeHTML(post.id)}" data-sig="${escapeHTML(signature)}" data-created="${escapeHTML(post.created_at)}" data-is-repost="${post.is_repost}" data-anonymous="${anonymous}" data-downloadable="${downloadable}" data-mine="${Boolean(post.is_mine)}" data-thought="${isThought}" data-can-thought="${canThought}" data-stats="${hasStats}">
       ${birthdayPill}
       ${anonymousPill}
       ${repostPill}
@@ -229,14 +229,7 @@ function openPostMenu(card, postId) {
   if (card.dataset.canThought === "true") {
     items.push({
       label: isThought ? "Quitar como pensamiento" : "Marcar como pensamiento",
-      onClick: () => {
-        const expired = Date.now() - new Date(card.dataset.created).getTime() > Number(card.dataset.lifetime) * 3_600_000;
-        if (isThought && expired) {
-          showConfirm("Esta publicación ya pasó su duración y desaparecerá al quitarla de tus pensamientos. ¿Continuar?", () => changeThought(card, postId, false), true);
-        } else {
-          changeThought(card, postId, !isThought);
-        }
-      },
+      onClick: () => changeThought(card, postId, !isThought),
     });
   }
   if (card.dataset.stats === "true") {

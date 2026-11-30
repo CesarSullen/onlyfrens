@@ -1,4 +1,4 @@
-const CACHE_NAME = "onlyfrens-v0.1.1";
+const CACHE_NAME = "onlyfrens-v0.1.2";
 const IMAGE_CACHE = "onlyfrens-images";
 const SHARE_CACHE = "onlyfrens-share";
 const MAX_IMAGES = 150;
