@@ -248,6 +248,14 @@ function audienceChipHTML() {
     : `${icon("eye", "regular")}Solo para ${n}`;
 }
 
+// Each end of the footer fades only while there is more to scroll in that direction.
+function updateFooterFade() {
+  const footer = document.querySelector(".composer-footer");
+  if (!footer) return;
+  footer.classList.toggle("fade-start", footer.scrollLeft > 1);
+  footer.classList.toggle("fade-end", footer.scrollLeft + footer.clientWidth < footer.scrollWidth - 1);
+}
+
 // The saved preference applies unless hashtag or thought mode excludes it.
 function syncIncognito() {
   incognito = !anonymous && !thought && getAnonSetting("anon_posts");
@@ -291,6 +299,7 @@ function updateOptions() {
     : thought
     ? "¿Qué estás pensando?"
     : "¿Qué está pasando?";
+  updateFooterFade();
   updatePublishState();
 }
 
@@ -614,6 +623,9 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
     signal,
   });
   watchImagePaste({ onFiles: addImages, isBlocked: covered, signal });
+
+  document.querySelector(".composer-footer").addEventListener("scroll", updateFooterFade, { passive: true });
+  window.addEventListener("resize", updateFooterFade, { signal });
 
   if (startThought) setThoughtMode(true);
   textEl.value = text.slice(0, textLimit);

@@ -2266,6 +2266,8 @@ button:focus-visible {
 }
 
 .composer-footer {
+  --fade-start: 0px;
+  --fade-end: 0px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2273,6 +2275,18 @@ button:focus-visible {
   scrollbar-width: none;
   border-top: 1px solid var(--line);
   padding-top: 12px;
+  /* The fade only covers the content; a second layer keeps the top border solid. */
+  mask:
+    linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent) padding-box,
+    linear-gradient(#000, #000) top / 100% 1px no-repeat border-box;
+}
+
+.composer-footer.fade-start {
+  --fade-start: 28px;
+}
+
+.composer-footer.fade-end {
+  --fade-end: 28px;
 }
 
 .composer-actions {
