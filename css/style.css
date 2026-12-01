@@ -2268,8 +2268,9 @@ button:focus-visible {
 .composer-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
@@ -2277,6 +2278,7 @@ button:focus-visible {
 .composer-actions {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 0;
 }
 
@@ -2298,17 +2300,14 @@ button:focus-visible {
 .composer-chips {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 4px;
-  min-width: 0;
   margin-left: auto;
 }
 
 .composer-chips .option-chip {
-  flex-shrink: 1;
-  min-width: 0;
-  overflow: hidden;
   height: 32px;
-  padding: 0 6px;
+  padding: 0 10px;
   gap: 4px;
   font-size: var(--fs-sm);
 }

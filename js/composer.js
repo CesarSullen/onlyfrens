@@ -92,7 +92,7 @@ function composerHTML() {
               ${icon("download-simple", "regular")}
             </button>
             <button class="icon-btn toggle-btn" id="composer-thought" type="button" aria-label="Publicar como pensamiento" aria-pressed="false">
-              ${icon("cloud", "regular")}
+              ${icon("thought", "regular")}
             </button>
             <button class="icon-btn toggle-btn" id="composer-music" type="button" aria-label="Añadir una canción" aria-pressed="false" hidden>
               ${icon("vinyl-record", "regular")}
