@@ -49,7 +49,7 @@ export function postCardHTML(post) {
     : "";
 
   const friendPill = friendsAnonymous && !post.is_repost
-    ? `<div class="pill pill-friend">${icon("user", "regular")}Amigo</div>`
+    ? `<div class="pill pill-friend">${icon("incognito", "regular")}Amigo</div>`
     : "";
 
   const repostPill = post.is_repost
