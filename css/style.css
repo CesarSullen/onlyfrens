@@ -2095,7 +2095,7 @@ button:focus-visible {
   flex-direction: column;
   gap: 14px;
   flex: 1;
-  padding: 8px var(--page-padding) 16px;
+  padding: 8px var(--page-padding) env(safe-area-inset-bottom);
   min-height: 0;
 }
 
@@ -2274,7 +2274,7 @@ button:focus-visible {
   overflow-x: auto;
   scrollbar-width: none;
   border-top: 1px solid var(--line);
-  padding-top: 12px;
+  padding: 20px 0;
   /* The fade only covers the content; a second layer keeps the top border solid. */
   mask:
     linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent) padding-box,
