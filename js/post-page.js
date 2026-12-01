@@ -1,5 +1,6 @@
 import { getPost, getComments, createComment, likeComment, unlikeComment, getProfile } from "./api.js";
 import { loadWithCache } from "./cache.js";
+import { getAnonSetting, setAnonSetting } from "./anon-settings.js";
 import { showToast, formatRelativeTime, haptic, escapeHTML, emptyLabelHTML, emptyStateHTML, backBarHTML } from "./utils.js";
 import { icon } from "./icons.js";
 import { loaderHTML, removeLoader } from "./loader.js";
@@ -61,14 +62,18 @@ export async function renderPostPage(appEl, postId) {
   if (!pageEl.isConnected) return;
 
   const anonymous = post.post_content.anonymous === true;
+  // On your own post that is anonymous for friends, every reply is anonymous, so the incognito button is not needed.
+  const forcedByOwner = post.is_mine === true && post.post_content.friends_anonymous === true;
+  const showIncognito = !anonymous && !forcedByOwner;
 
   pageEl.innerHTML = `
     ${postCardHTML(post)}
     <div class="reply-box">
       <input class="reply-input" type="text" placeholder="Escribe una respuesta" maxlength="500" autocomplete="off" />
+      <button class="icon-btn toggle-btn incognito-btn" type="button" aria-label="Responder como anónimo" aria-pressed="false"${showIncognito ? "" : " hidden"}>${icon("incognito", "regular")}</button>
       <button class="send-btn" aria-label="Enviar" disabled>${icon("paper-plane-right", "fill")}</button>
     </div>
-    <p class="sheet-note">${anonymous ? "Las respuestas en hashtags son anónimas." : "Solo ves las respuestas de tus amigos."}</p>
+    <p class="sheet-note">${anonymous ? "Las respuestas en hashtags son anónimas." : "Ves las respuestas de tus amigos y las anónimas."}</p>
     <div class="comments-list">${loaderHTML()}</div>
   `;
   attachPostCardListeners(pageEl);
@@ -78,15 +83,42 @@ export async function renderPostPage(appEl, postId) {
   const listEl = pageEl.querySelector(".comments-list");
   const inputEl = pageEl.querySelector(".reply-input");
   const sendBtn = pageEl.querySelector(".send-btn");
+  const incognitoBtn = pageEl.querySelector(".incognito-btn");
   const commentBtn = pageEl.querySelector(".comment-btn");
   const shown = new Set();
   let loadedOnce = false;
   let me = null;
 
   // Needed to show your own reply right away, before the server confirms it.
+  let incognitoOn = false;
+
+  function syncIncognito() {
+    incognitoOn = getAnonSetting("anon_comments");
+    incognitoBtn.setAttribute("aria-pressed", String(incognitoOn));
+    inputEl.placeholder = incognitoOn || forcedByOwner ? "Escribe una respuesta anónima" : "Escribe una respuesta";
+  }
+  syncIncognito();
+
   loadWithCache("profile", getProfile, ({ profile }) => {
     me = profile;
+    syncIncognito();
   }).catch(() => {});
+
+  incognitoBtn.addEventListener("click", async () => {
+    haptic();
+    const on = !incognitoOn;
+    incognitoOn = on;
+    incognitoBtn.setAttribute("aria-pressed", String(on));
+    inputEl.placeholder = on ? "Escribe una respuesta anónima" : "Escribe una respuesta";
+
+    try {
+      await setAnonSetting("anon_comments", on);
+      showToast(on ? "Responderás como anónimo" : "Responderás con tu nombre");
+    } catch (err) {
+      syncIncognito();
+      showToast(err.message, "error");
+    }
+  });
 
   // The first load fades the rows in one after another; later loads only animate the new ones.
   function animationFor(comment, index, { firstLoad, quiet }) {
@@ -135,10 +167,11 @@ export async function renderPostPage(appEl, postId) {
     sendBtn.disabled = true;
     inputEl.value = "";
     // Anonymous replies wait for the server: their avatar is generated there.
-    const row = !anonymous && me ? addLocalRow(text) : null;
+    const asAnonymous = anonymous || forcedByOwner || (showIncognito && incognitoOn);
+    const row = !asAnonymous && me ? addLocalRow(text) : null;
 
     try {
-      await createComment(postId, text);
+      await createComment(postId, text, { anonymous: showIncognito && incognitoOn });
       if (commentBtn) adjustCount(commentBtn, 1);
       await loadComments({ quiet: true });
     } catch (err) {
@@ -164,7 +197,7 @@ export async function renderPostPage(appEl, postId) {
 
     apply(liked, liked ? 1 : -1);
     try {
-      await (liked ? likeComment(postId, btn.dataset.commentId) : unlikeComment(postId, btn.dataset.commentId));
+      await (liked ? likeComment(postId, btn.dataset.commentId, { anonymous: getAnonSetting("anon_likes") }) : unlikeComment(postId, btn.dataset.commentId));
     } catch (err) {
       apply(!liked, liked ? -1 : 1);
       showToast(err.message, "error");

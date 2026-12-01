@@ -6,6 +6,7 @@ import { avatarSrc } from "./avatar.js";
 import { linkifyHashtags } from "./hashtags.js";
 import { openHashtag, openPost, openUserProfile } from "./navigation.js";
 import { cacheGet } from "./cache.js";
+import { getAnonSetting } from "./anon-settings.js";
 import { sharePostCard } from "./post-capture.js";
 import { EDIT_MIN_FRIENDS, EDIT_WINDOW_MS } from "./tiers.js";
 import { cloudHTML, musicCreditHTML, tintClouds, THOUGHT_LIMIT } from "./thought.js";
@@ -40,8 +41,15 @@ export function postCardHTML(post) {
   // Anonymous posts: replies are open (and anonymous), but no reposts and no list of who liked them.
   const anonymous = content.anonymous === true;
 
+  // Anonymous for friends: the author's friends see the post without a name or photo.
+  const friendsAnonymous = content.friends_anonymous === true;
+
   const anonymousPill = anonymous && !post.is_repost
     ? `<div class="pill pill-anonymous">${icon("eye-slash", "regular")}Anónimo</div>`
+    : "";
+
+  const friendPill = friendsAnonymous && !post.is_repost
+    ? `<div class="pill pill-friend">${icon("user", "regular")}Amigo</div>`
     : "";
 
   const repostPill = post.is_repost
@@ -85,7 +93,7 @@ export function postCardHTML(post) {
     : post.is_mine && !post.is_repost;
 
   const canThought =
-    isContentOwner && !post.is_repost && !anonymous && images.length === 0 && !!content.text_content && content.text_content.length <= THOUGHT_LIMIT;
+    isContentOwner && !post.is_repost && !anonymous && !friendsAnonymous && images.length === 0 && !!content.text_content && content.text_content.length <= THOUGHT_LIMIT;
   const hasStats = isContentOwner && !anonymous;
   const hasMenu = post.is_mine || hasStats;
   const signature = [
@@ -97,12 +105,13 @@ export function postCardHTML(post) {
     content.text_content,
     content.edited_at,
     isThought,
+    friendsAnonymous,
     content.music?.id,
     author.display_name,
     author.avatar_url,
   ].join("|");
 
-  const profileAttr = anonymous
+  const profileAttr = anonymous || friendsAnonymous
     ? ""
     : post.is_mine
     ? 'data-profile=""'
@@ -111,9 +120,10 @@ export function postCardHTML(post) {
       : "";
 
   return `
-    <article class="post-card fade-in" data-post-id="${escapeHTML(post.id)}" data-sig="${escapeHTML(signature)}" data-created="${escapeHTML(post.created_at)}" data-is-repost="${post.is_repost}" data-anonymous="${anonymous}" data-downloadable="${downloadable}" data-mine="${Boolean(post.is_mine)}" data-thought="${isThought}" data-can-thought="${canThought}" data-stats="${hasStats}">
+    <article class="post-card fade-in" data-post-id="${escapeHTML(post.id)}" data-sig="${escapeHTML(signature)}" data-created="${escapeHTML(post.created_at)}" data-is-repost="${post.is_repost}" data-anonymous="${anonymous}" data-friends-anonymous="${friendsAnonymous}" data-downloadable="${downloadable}" data-mine="${Boolean(post.is_mine)}" data-thought="${isThought}" data-can-thought="${canThought}" data-stats="${hasStats}">
       ${birthdayPill}
       ${anonymousPill}
+      ${friendPill}
       ${repostPill}
       <header class="post-header">
         <img class="avatar${profileAttr ? " tappable" : ""}" ${profileAttr} src="${escapeHTML(avatarSrc(author))}" alt="" loading="lazy" decoding="async" />
@@ -262,7 +272,10 @@ function onCardClick(e) {
     haptic();
     toggleMusic(el.closest(".thought-cloud"));
   } else if ((el = hit(".like-btn"))) {
-    handleToggle(el, postId, { add: likePost, remove: unlikePost });
+    handleToggle(el, postId, {
+      add: (id) => likePost(id, { anonymous: getAnonSetting("anon_likes") }),
+      remove: unlikePost,
+    });
   } else if ((el = hit(".repost-btn"))) {
     handleToggle(el, postId, { add: repost, remove: undoRepost });
   } else if (hit(".comment-btn")) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "onlyfrens-v0.2.0";
+const CACHE_NAME = "onlyfrens-v0.3.0";
 const IMAGE_CACHE = "onlyfrens-images";
 const SHARE_CACHE = "onlyfrens-share";
 const MAX_IMAGES = 150;
@@ -8,6 +8,7 @@ const ASSETS = [
   "./manifest.json",
   "./css/style.css",
   "./js/accents.js",
+  "./js/anon-settings.js",
   "./js/app.js",
   "./js/api.js",
   "./js/auth.js",
@@ -28,6 +29,7 @@ const ASSETS = [
   "./js/post-page.js",
   "./js/compress.js",
   "./js/composer.js",
+  "./js/drop-to-post.js",
   "./js/audience-picker.js",
   "./js/friend-search.js",
   "./js/hashtag-page.js",

@@ -1,5 +1,6 @@
 import { createPost, uploadImage, deleteUploadedImage, getProfile, getFriends } from "./api.js";
 import { loadWithCache } from "./cache.js";
+import { getAnonSetting, setAnonSetting } from "./anon-settings.js";
 import { showToast, haptic, closeSheet, enableSheetDrag, fitToVisualViewport } from "./utils.js";
 import { compressImage } from "./compress.js";
 import { setupHashtagSuggest } from "./hashtag-suggest.js";
@@ -12,6 +13,7 @@ import { THOUGHT_LIMIT } from "./thought.js";
 import { MUSIC_MIN_TIER } from "./tiers.js";
 import { openMusicPicker } from "./music-picker.js";
 import { escapeHTML } from "./utils.js";
+import { watchImageDrops, watchImagePaste } from "./drop-to-post.js";
 
 const MAX_TEXT_LENGTH = 200;
 const MAX_IMAGES = 2;
@@ -29,6 +31,8 @@ let documentListeners = null;
 // Who may see the post ({ mode: "hide" | "only", ids }) and whether it is an anonymous hashtag post.
 let audience = null;
 let anonymous = false;
+// Anonymous for friends: they see the post without a name or photo. Follows the saved setting unless hashtag or thought mode is on.
+let incognito = false;
 // A thought is a short text post that stays on the profile until it is changed.
 let thought = false;
 // The song of the thought (topaz tier): { id, name, artist, artwork, preview, url }.
@@ -68,6 +72,10 @@ function composerHTML() {
           Siempre es anónimo: sin tu nombre ni tu foto. Escribe de 1 a 5 #hashtags.
         </p>
 
+        <p class="composer-note" id="composer-incognito-note" hidden>
+          Tus amigos lo verán como un amigo anónimo, sin tu nombre ni tu foto. No se publica en hashtags.
+        </p>
+
         <p class="composer-note" id="composer-tag-note" hidden>
           Con #hashtags, quien no es tu amigo verá tu texto sin tu nombre ni tu foto.
         </p>
@@ -91,6 +99,9 @@ function composerHTML() {
             </button>
             <button class="icon-btn toggle-btn" id="composer-anonymous" type="button" aria-label="Publicar en hashtags" aria-pressed="false" hidden>
               ${icon("hash", "regular")}
+            </button>
+            <button class="icon-btn toggle-btn" id="composer-incognito" type="button" aria-label="Publicar como anónimo para tus amigos" aria-pressed="false">
+              ${icon("incognito", "regular")}
             </button>
           </div>
           <div class="composer-chips">
@@ -198,7 +209,8 @@ function updatePublishState() {
   publishBtn.disabled = !hasContent || pending.size > 0;
 
   // Regular posts with hashtags also show up in those hashtags, except when meant only for chosen friends.
-  document.getElementById("composer-tag-note").hidden = anonymous || audience?.mode === "only" || extractHashtags(text).length === 0;
+  document.getElementById("composer-tag-note").hidden =
+    anonymous || incognito || audience?.mode === "only" || extractHashtags(text).length === 0;
 }
 
 function closeComposer() {
@@ -215,6 +227,7 @@ function closeComposer() {
   releasePreviews();
   audience = null;
   anonymous = false;
+  incognito = false;
   thought = false;
   music = null;
   lifetime = 24;
@@ -235,6 +248,11 @@ function audienceChipHTML() {
     : `${icon("eye", "regular")}Solo para ${n}`;
 }
 
+// The saved preference applies unless hashtag or thought mode excludes it.
+function syncIncognito() {
+  incognito = !anonymous && !thought && getAnonSetting("anon_posts");
+}
+
 // Shows only the options that apply right now: anonymous posts have no audience or reposts.
 function updateOptions() {
   const chip = document.getElementById("composer-audience");
@@ -251,7 +269,10 @@ function updateOptions() {
 
   document.getElementById("composer-anonymous").hidden = !isVerified || thought;
   document.getElementById("composer-note").hidden = !anonymous;
-  document.getElementById("composer-repostable").hidden = anonymous || thought;
+  document.getElementById("composer-incognito").hidden = thought || anonymous;
+  document.getElementById("composer-incognito").setAttribute("aria-pressed", String(incognito));
+  document.getElementById("composer-incognito-note").hidden = !incognito;
+  document.getElementById("composer-repostable").hidden = anonymous || thought || incognito;
   document.getElementById("composer-downloadable").hidden = thought;
   document.getElementById("composer-add-image").hidden = thought;
   document.getElementById("composer-images").hidden = thought;
@@ -338,10 +359,11 @@ async function handlePublish() {
       image_url_2: thought ? undefined : uploadedUrls[1],
       is_thought: thought || undefined,
       music: thought && music ? music : undefined,
-      is_repostable: anonymous || thought ? false : repostable,
+      is_repostable: anonymous || thought || incognito ? false : repostable,
       allow_download: downloadable,
       audience: audience && !anonymous && !thought ? { mode: audience.mode, user_ids: audience.ids } : undefined,
       anonymous: anonymous || undefined,
+      friends_anonymous: incognito || undefined,
       lifetime_hours: lifetime === 24 ? undefined : lifetime,
     });
 
@@ -363,6 +385,7 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
   audience = null;
   anonymous = false;
   thought = false;
+  syncIncognito();
   music = null;
   friendCount = 0;
   isVerified = false;
@@ -424,6 +447,7 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
       anonymousEl.setAttribute("aria-pressed", "true");
       setAnonymous(true);
     }
+    syncIncognito();
     updateCounter();
     updateOptions();
   }).catch(() => {});
@@ -451,6 +475,7 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
         anonymous = false;
       }
     }
+    syncIncognito();
     applyLimit();
     updateOptions();
     return true;
@@ -484,6 +509,7 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
   function setAnonymous(value) {
     anonymous = value;
     if (value) audience = null;
+    syncIncognito();
     updateOptions();
   }
 
@@ -499,6 +525,21 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
     const on = flip(anonymousEl);
     showToast(on ? "Solo en hashtags" : "En tu perfil");
     setAnonymous(on);
+  });
+
+  document.getElementById("composer-incognito").addEventListener("click", async () => {
+    haptic();
+    incognito = !incognito;
+    updateOptions();
+    showToast(incognito ? "Tus amigos lo verán anónimo" : "Tus amigos verán tu nombre");
+
+    try {
+      await setAnonSetting("anon_posts", incognito);
+    } catch (err) {
+      syncIncognito();
+      updateOptions();
+      showToast(err.message, "error");
+    }
   });
 
   repostableEl.addEventListener("click", () => {
@@ -557,69 +598,20 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
     fileInput.value = "";
   });
 
-  const dropEl = document.getElementById("composer-drop");
-  const hasFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
   // Another sheet on top of the composer keeps its own paste and drop behavior.
   const covered = () => document.querySelector(".sheet-overlay:not(#composer-overlay)") !== null;
-  let dragDepth = 0;
 
   documentListeners = new AbortController();
   const { signal } = documentListeners;
 
-  // Dragging also fires enter and leave for every child, so the depth tells when the pointer really left.
-  document.addEventListener(
-    "dragenter",
-    (e) => {
-      if (!hasFiles(e) || covered()) return;
-      e.preventDefault();
-      dragDepth += 1;
-      if (!thought && selectedFiles.length < MAX_IMAGES) dropEl.classList.add("active");
-    },
-    { signal },
-  );
-
-  document.addEventListener(
-    "dragover",
-    (e) => {
-      if (hasFiles(e) && !covered()) e.preventDefault();
-    },
-    { signal },
-  );
-
-  document.addEventListener(
-    "dragleave",
-    (e) => {
-      if (!hasFiles(e)) return;
-      dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) dropEl.classList.remove("active");
-    },
-    { signal },
-  );
-
-  document.addEventListener(
-    "drop",
-    (e) => {
-      if (!hasFiles(e) || covered()) return;
-      e.preventDefault();
-      dragDepth = 0;
-      dropEl.classList.remove("active");
-      addImages(e.dataTransfer.files);
-    },
-    { signal },
-  );
-
-  // Only a pasted image is handled here; pasting text keeps working as usual.
-  document.addEventListener(
-    "paste",
-    (e) => {
-      if (covered()) return;
-      const images = Array.from(e.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
-      if (images.length === 0) return;
-      e.preventDefault();
-      addImages(images);
-    },
-    { signal },
-  );
+  watchImageDrops({
+    dropEl: document.getElementById("composer-drop"),
+    onFiles: addImages,
+    isBlocked: covered,
+    canAccept: () => !thought && selectedFiles.length < MAX_IMAGES,
+    signal,
+  });
+  watchImagePaste({ onFiles: addImages, isBlocked: covered, signal });
 
   if (startThought) setThoughtMode(true);
   textEl.value = text.slice(0, textLimit);

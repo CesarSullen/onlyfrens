@@ -200,8 +200,11 @@ function unfollowHashtag(tag) {
   return mutate(`/hashtags/${encodeURIComponent(tag)}/follow`, { method: "DELETE" }, { stale: ["feed"] });
 }
 
-function likeComment(postId, commentId) {
-  return apiFetch(`/posts/${postId}/comments/${commentId}/like`, { method: "POST" });
+function likeComment(postId, commentId, { anonymous = false } = {}) {
+  return apiFetch(`/posts/${postId}/comments/${commentId}/like`, {
+    method: "POST",
+    body: JSON.stringify({ anonymous }),
+  });
 }
 
 function unlikeComment(postId, commentId) {
@@ -323,10 +326,15 @@ function updateProfile(body) {
   );
 }
 
-function likePost(postId) {
+// The caller keeps the cached profile in sync, so nothing is dropped here.
+function updateSettings(body) {
+  return apiFetch("/settings", { method: "PUT", body: JSON.stringify(body) });
+}
+
+function likePost(postId, { anonymous = false } = {}) {
   return mutate(
     `/posts/${postId}/like`,
-    { method: "POST" },
+    { method: "POST", body: JSON.stringify({ anonymous }) },
     { stale: ["feed", "ownPosts", "user:*"] },
   );
 }
@@ -347,10 +355,10 @@ function getComments(postId) {
   return apiFetch(`/posts/${postId}/comments`, { method: "GET" });
 }
 
-function createComment(postId, textContent) {
+function createComment(postId, textContent, { anonymous = false } = {}) {
   return mutate(
     `/posts/${postId}/comments`,
-    { method: "POST", body: JSON.stringify({ text_content: textContent }) },
+    { method: "POST", body: JSON.stringify({ text_content: textContent, anonymous }) },
     { stale: ["feed", "ownPosts", "user:*"] },
   );
 }
@@ -459,6 +467,7 @@ export {
   setAccountEmail,
   getOwnPosts,
   updateProfile,
+  updateSettings,
   likePost,
   unlikePost,
   getLikes,

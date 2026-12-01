@@ -24,6 +24,11 @@
 }
 
 :root {
+  --z-chrome: 10; /* bottom nav, fab, page header, pull-to-refresh */
+  --z-sheet: 20; /* sheets, composer and the global drop overlay */
+  --z-viewer: 30; /* image viewer */
+  --z-modal: 40; /* confirmations and forms */
+  --z-toast: 50; /* toasts */
   --bg: #ffffff;
   --surface: #ffffff;
   --text: #0b0b0f;
@@ -737,7 +742,7 @@ button:focus-visible {
   position: fixed;
   top: calc(env(safe-area-inset-top) + 8px);
   left: 50%;
-  z-index: 30;
+  z-index: calc(var(--z-chrome) + 1);
   color: var(--primary-ink);
   opacity: 0;
   transform: translate(-50%, -28px);
@@ -772,7 +777,7 @@ button:focus-visible {
     left: calc(var(--layout-left) + var(--sidebar-width));
     width: min(var(--column-width), calc(100% - var(--layout-left) - var(--sidebar-width)));
     height: var(--header-height);
-    z-index: 20;
+    z-index: var(--z-chrome);
     display: flex;
     align-items: center;
     padding: 0 var(--page-padding);
@@ -1826,7 +1831,7 @@ button:focus-visible {
   position: fixed;
   inset: 0;
   background: var(--bg);
-  z-index: 9000;
+  z-index: var(--z-sheet);
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
@@ -2122,6 +2127,11 @@ button:focus-visible {
   opacity: 1;
 }
 
+.composer-drop.global {
+  position: fixed;
+  z-index: var(--z-sheet);
+}
+
 .composer-drop-art {
   width: 112px;
   height: auto;
@@ -2270,14 +2280,17 @@ button:focus-visible {
   gap: 0;
 }
 
-.composer-footer .icon-btn {
+.composer-footer .icon-btn,
+.reply-box .icon-btn {
+  flex: none;
   width: 38px;
   height: 38px;
   color: var(--primary-ink);
   margin: 0;
 }
 
-.composer-footer .icon-btn .icon {
+.composer-footer .icon-btn .icon,
+.reply-box .icon-btn .icon {
   width: 26px;
   height: 26px;
 }
@@ -2309,13 +2322,15 @@ button:focus-visible {
   color: var(--primary-ink);
 }
 
-.composer-footer .toggle-btn {
+.composer-footer .toggle-btn,
+.reply-box .toggle-btn {
   border-radius: var(--radius-full);
   color: var(--muted);
   transition: background-color var(--dur-base) ease, color var(--dur-base) ease;
 }
 
-.composer-footer .toggle-btn[aria-pressed="true"] {
+.composer-footer .toggle-btn[aria-pressed="true"],
+.reply-box .toggle-btn[aria-pressed="true"] {
   background: var(--tint);
   color: var(--primary-ink);
 }
@@ -2363,7 +2378,7 @@ button:focus-visible {
   bottom: calc(var(--nav-total) + 24px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 9999;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2434,7 +2449,7 @@ html:has(.sheet-overlay, #modal-ui.active) {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.5);
-  z-index: 10000;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3031,6 +3046,10 @@ html:has(.sheet-overlay, #modal-ui.active) {
   color: var(--muted);
 }
 
+.setting-switch .setting-label {
+  flex: 1;
+}
+
 .setting-row .icon {
   flex: none;
   width: 18px;
@@ -3159,12 +3178,14 @@ html:has(.sheet-overlay, #modal-ui.active) {
   opacity: 0.6;
 }
 
-.pill-anonymous {
+.pill-anonymous,
+.pill-friend {
   background: var(--tint);
   color: var(--text);
 }
 
-.pill-anonymous .icon {
+.pill-anonymous .icon,
+.pill-friend .icon {
   color: var(--primary-ink);
 }
 
@@ -3641,7 +3662,7 @@ html:has(.sheet-overlay, #modal-ui.active) {
 .image-viewer {
   position: fixed;
   inset: 0;
-  z-index: 10001;
+  z-index: var(--z-viewer);
   background: rgba(0, 0, 0, calc(0.92 * var(--fade, 1)));
   display: flex;
   align-items: center;

@@ -22,6 +22,19 @@ export function cacheGet(key) {
   return read(key)?.data ?? null;
 }
 
+// Changes a stored entry in place and keeps its age, so a cached screen can follow a local edit.
+export function cacheUpdate(key, update) {
+  const entry = read(key);
+  if (!entry) return;
+
+  try {
+    localStorage.setItem(
+      PREFIX + key,
+      JSON.stringify({ data: update(entry.data) ?? entry.data, savedAt: entry.savedAt }),
+    );
+  } catch {}
+}
+
 export function cacheDelete(...keys) {
   keys.forEach((key) => {
     if (!key.endsWith("*")) {

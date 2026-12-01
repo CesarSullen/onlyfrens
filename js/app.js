@@ -16,6 +16,7 @@ import { syncPush } from "./push.js";
 import { cacheDelete, cacheMarkStale, prefetch, loadWithCache } from "./cache.js";
 import { takeSharedContent } from "./share.js";
 import { initPullToRefresh } from "./pull-refresh.js";
+import { watchImageDrops, createDropOverlay } from "./drop-to-post.js";
 
 const appEl = document.getElementById("app");
 const navButtons = document.querySelectorAll(".nav-item");
@@ -313,6 +314,23 @@ function afterPublish() {
 fab.addEventListener("click", () => {
   haptic();
   openComposerLazy(afterPublish);
+});
+
+// A photo dropped anywhere on the app opens the composer with it. Login, open sheets, confirmations and the image viewer keep their own behavior.
+watchImageDrops({
+  dropEl: createDropOverlay("Suelta para publicar"),
+  onFiles: (files) => {
+    const images = files.filter((file) => file.type.startsWith("image/"));
+    if (images.length === 0) {
+      showToast("Solo se pueden agregar imágenes");
+      return;
+    }
+    openComposerLazy(afterPublish, { files: images });
+  },
+  isBlocked: () =>
+    !getToken() ||
+    document.body.classList.contains("auth") ||
+    document.querySelector(".sheet-overlay, .image-viewer, #modal-ui.active") !== null,
 });
 
 initPullToRefresh({

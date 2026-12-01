@@ -7,6 +7,7 @@ import { signOut, requestEmailChange, changePassword } from "./auth.js";
 import { isEmail, normalizePhone, PHONE_HINT } from "./contact.js";
 import { disablePush } from "./push.js";
 import { cacheDelete } from "./cache.js";
+import { setAnonSetting } from "./anon-settings.js";
 import { API_BASE_URL } from "./config.js";
 
 // The version is the one in the service worker cache name, so there is a single number to bump.
@@ -77,6 +78,22 @@ function accountHTML(profile) {
       <span class="setting-value">Cambiar contraseña</span>
       ${icon("caret-right", "regular")}
     </button>`;
+}
+
+const ANON_SETTINGS = [
+  { name: "anon_likes", label: "Me gusta anónimos" },
+  { name: "anon_comments", label: "Comentar como anónimo" },
+  { name: "anon_posts", label: "Publicar como anónimo" },
+];
+
+function anonymityHTML(settings = {}) {
+  return ANON_SETTINGS.map(
+    ({ name, label }) => `
+    <label class="setting-row switch-row setting-switch">
+      <span class="setting-label">${label}</span>
+      <input type="checkbox" data-setting="${name}"${settings[name] ? " checked" : ""} />
+    </label>`,
+  ).join("");
 }
 
 function aboutHTML() {
@@ -217,6 +234,9 @@ export async function renderSettings(appEl) {
     pageEl.innerHTML = `
       <h2 class="settings-title">Cuenta</h2>
       <div class="setting-list" id="account-list">${accountHTML(profile)}</div>
+      <h2 class="settings-title settings-section">Anonimato</h2>
+      <p class="settings-sub">Tus amigos ven lo que haces, pero no saben que fuiste tú.</p>
+      <div class="setting-list" id="anon-list">${anonymityHTML(profile.settings)}</div>
       <h2 class="settings-title settings-section">Color de la app</h2>
       <p class="settings-sub">Se guarda en este dispositivo. Los colores nuevos se desbloquean cuando crece la comunidad.</p>
       <ul class="accent-grid" id="accent-grid">${gridHTML(getAccent(), userCount)}</ul>
@@ -249,6 +269,20 @@ export async function renderSettings(appEl) {
       if (row.dataset.action === "email") changeEmail(profile, refreshAccount);
       if (row.dataset.action === "phone") changePhone(profile, refreshAccount);
       if (row.dataset.action === "password") changeOwnPassword();
+    });
+
+    // Each switch saves on its own; a failed save puts the switch back.
+    document.getElementById("anon-list").addEventListener("change", async (event) => {
+      const input = event.target.closest("[data-setting]");
+      if (!input) return;
+      haptic();
+
+      try {
+        await setAnonSetting(input.dataset.setting, input.checked);
+      } catch (err) {
+        input.checked = !input.checked;
+        showToast(err.message, "error");
+      }
     });
 
     document.getElementById("logout-btn").addEventListener("click", () => {

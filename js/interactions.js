@@ -7,12 +7,14 @@ import { avatarSrc } from "./avatar.js";
 
 
 function personRowHTML(profile, index) {
+  // Anonymous likes are not tappable and show no username.
+  const anonymous = profile?.anonymous === true;
   return `
-    <div class="friend-row liker-row tappable" data-profile="${escapeHTML(profile?.username ?? "")}" style="--i: ${Math.min(index, 8)}">
+    <div class="friend-row liker-row${anonymous ? "" : " tappable"}"${anonymous ? "" : ` data-profile="${escapeHTML(profile?.username ?? "")}"`} style="--i: ${Math.min(index, 8)}">
       <img class="avatar" src="${escapeHTML(avatarSrc(profile))}" alt="" loading="lazy" decoding="async" />
       <div class="friend-info">
         <p class="friend-name">${escapeHTML(profile?.display_name ?? "Desconocido")}${verifiedBadgeHTML(profile)}</p>
-        <span class="friend-sub">@${escapeHTML(profile?.username ?? "")}</span>
+        ${anonymous ? "" : `<span class="friend-sub">@${escapeHTML(profile?.username ?? "")}</span>`}
       </div>
     </div>
   `;
@@ -39,7 +41,7 @@ export async function openInteractions(postId) {
     listEl.innerHTML =
       likers.length + reposters.length === 0
         ? messageHTML("Aún no hay interacciones")
-        : sectionHTML("Les gustó", likers.map((l) => l.profiles), 0) +
+        : sectionHTML("Les gustó", likers.map((l) => ({ ...l.profiles, anonymous: l.anonymous === true })), 0) +
           sectionHTML("Lo compartieron", reposters.map((r) => r.profiles), likers.length);
 
     listEl.addEventListener("click", (e) => {
