@@ -267,7 +267,9 @@ function updateOptions() {
   lifetimeChip.classList.toggle("active", lifetime !== 24);
   lifetimeChip.hidden = thought;
 
-  document.getElementById("composer-anonymous").hidden = !isVerified || thought;
+  // Thought, hashtag and anonymous for friends exclude each other, so the other two hide while one is on.
+  document.getElementById("composer-anonymous").hidden = !isVerified || thought || incognito;
+  document.getElementById("composer-thought").hidden = anonymous || incognito;
   document.getElementById("composer-note").hidden = !anonymous;
   document.getElementById("composer-incognito").hidden = thought || anonymous;
   document.getElementById("composer-incognito").setAttribute("aria-pressed", String(incognito));
