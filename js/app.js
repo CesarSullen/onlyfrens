@@ -1,5 +1,5 @@
 import "./accents.js";
-import { showToast, showConfirm, haptic, loadModule } from "./utils.js";
+import { showToast, showConfirm, haptic, loadModule, keepBottomBarPinned } from "./utils.js";
 import { icon } from "./icons.js";
 import { getToken, getProfile, addFriend, getFriends, getNotifications, trackProjectActivity } from "./api.js";
 import { readAuthRedirect, startSession, getAuthUser, isPhoneEmail } from "./auth.js";
@@ -24,6 +24,8 @@ const fab = document.getElementById("composer-fab");
 const pageHeader = document.getElementById("page-header");
 
 const NAV_ICONS = { home: "house", friends: "users", notifications: "bell", profile: "user" };
+
+keepBottomBarPinned();
 
 navButtons.forEach((btn) => {
   const name = NAV_ICONS[btn.dataset.screen];

@@ -362,6 +362,23 @@ export function fitToVisualViewport(overlay) {
   }).observe(document.body, { childList: true });
 }
 
+// Closing the keyboard outside a sheet can leave the fixed bottom bar lifted until the page is dragged; a one pixel scroll makes the browser lay it out again.
+export function keepBottomBarPinned() {
+  const viewport = window.visualViewport;
+  if (!viewport || !phoneQuery.matches) return;
+  let timer;
+  viewport.addEventListener("resize", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const typing = document.activeElement?.matches("input, textarea");
+      if (typing || document.querySelector(".sheet-overlay") || viewport.height < window.innerHeight - 80) return;
+      const y = window.scrollY;
+      window.scrollTo(0, y > 0 ? y - 1 : 1);
+      window.scrollTo(0, y);
+    }, 120);
+  });
+}
+
 // On phones the header can be dragged down to close the sheet; a quick flick closes it too.
 function enableSheetDrag(overlay, onClose) {
   const header = overlay.querySelector(".sheet-header, .composer-header");

@@ -73,7 +73,7 @@ function composerHTML() {
         </p>
 
         <p class="composer-note" id="composer-incognito-note" hidden>
-          Tus amigos lo verán como un amigo anónimo, sin tu nombre ni tu foto. No se publica en hashtags.
+          Tus amigos lo verán como un amigo anónimo, sin tu nombre ni tu foto.
         </p>
 
         <p class="composer-note" id="composer-tag-note" hidden>
@@ -210,7 +210,7 @@ function updatePublishState() {
 
   // Regular posts with hashtags also show up in those hashtags, except when meant only for chosen friends.
   document.getElementById("composer-tag-note").hidden =
-    anonymous || incognito || audience?.mode === "only" || extractHashtags(text).length === 0;
+    anonymous || audience?.mode === "only" || extractHashtags(text).length === 0;
 }
 
 function closeComposer() {

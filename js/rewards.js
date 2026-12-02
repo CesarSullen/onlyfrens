@@ -188,7 +188,7 @@ function communityHTML(userCount, order) {
   return `
     <section class="tier-card community" style="--i: ${order}">
       <header class="tier-head">
-        <span class="tier-badge">${icon("users", "fill")}</span>
+        <span class="tier-badge">${badgeHTML("community")}</span>
         <div>
           <h2 class="tier-name">Comunidad</h2>
           <p class="tier-sub">Se desbloquea para todos</p>

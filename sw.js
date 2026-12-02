@@ -1,4 +1,4 @@
-const CACHE_NAME = "onlyfrens-v0.3.5";
+const CACHE_NAME = "onlyfrens-v0.4.0";
 const IMAGE_CACHE = "onlyfrens-images";
 const SHARE_CACHE = "onlyfrens-share";
 const MAX_IMAGES = 150;
@@ -76,6 +76,7 @@ const ASSETS = [
   "./assets/rewards/long_lifetime_72h.svg",
   "./assets/rewards/edit_posts.svg",
   "./assets/rewards/lock.svg",
+  "./assets/rewards/community.svg",
   "./assets/shortcuts/friends.png",
   "./assets/shortcuts/notifications.png",
   "./assets/shortcuts/profile.png",

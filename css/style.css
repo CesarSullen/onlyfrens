@@ -2160,7 +2160,7 @@ button:focus-visible {
   position: relative;
   display: flex;
   flex: 1;
-  min-height: 120px;
+  min-height: 72px;
 }
 
 .composer-textarea {
@@ -2170,7 +2170,7 @@ button:focus-visible {
   color: var(--text);
   line-height: 1.5;
   resize: none;
-  min-height: 120px;
+  min-height: 72px;
   scrollbar-width: none;
 }
 
@@ -2195,6 +2195,7 @@ button:focus-visible {
 
 .tag-suggest {
   display: flex;
+  flex: none;
   gap: 8px;
   padding: 6px 0;
   overflow-x: auto;
@@ -2245,6 +2246,12 @@ button:focus-visible {
   opacity: 0.55;
 }
 
+/* With the keyboard open the previews shrink so the suggestions and the footer stay in view */
+.sheet-overlay.keyboard .composer-image-preview {
+  width: 64px;
+  height: 64px;
+}
+
 .remove-image-btn {
   position: absolute;
   top: 6px;
@@ -2269,9 +2276,11 @@ button:focus-visible {
   --fade-start: 0px;
   --fade-end: 0px;
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
   border-top: 1px solid var(--line);
   padding: 20px 0;
@@ -2279,6 +2288,11 @@ button:focus-visible {
   mask:
     linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent) padding-box,
     linear-gradient(#000, #000) top / 100% 1px no-repeat border-box;
+}
+
+/* With the keyboard open the footer gives back some of its padding */
+.sheet-overlay.keyboard .composer-footer {
+  padding: 10px 0;
 }
 
 .composer-footer.fade-start {
@@ -2840,7 +2854,8 @@ html:has(.sheet-overlay, #modal-ui.active) {
   color: var(--tier-color);
 }
 
-.tier-badge .icon {
+.tier-badge .icon,
+.tier-badge .reward-badge {
   width: 34px;
   height: 34px;
 }
