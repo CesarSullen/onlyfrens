@@ -142,7 +142,7 @@ function renderImagePreviews(container) {
     .map(
       (file, index) => `
         <div class="composer-image-preview${pending.has(file) ? " processing" : ""}">
-          <img src="${previewUrl(file)}" alt="" decoding="async" />
+          <img src="${previewUrl(file)}" alt="" decoding="async" draggable="false" />
           <button class="remove-image-btn" data-index="${index}" aria-label="Quitar imagen">${icon("x", "bold")}</button>
         </div>
       `,
@@ -234,7 +234,7 @@ function closeComposer() {
 }
 
 function onComposerKey(e) {
-  if (e.key === "Escape" && !document.querySelector(".sheet-overlay:not(#composer-overlay)")) closeComposer();
+  if (e.key === "Escape" && !document.querySelector(".sheet-overlay:not(#composer-overlay), .image-viewer")) closeComposer();
 }
 
 function audienceChipHTML() {
@@ -571,6 +571,16 @@ export function openComposer(onPublished, { text = "", files = [], anonymous: st
   document.getElementById("composer-audience").addEventListener("click", () => {
     haptic();
     handleAudience();
+  });
+
+  // One delegated listener because the previews are re-rendered with innerHTML
+  imagesContainer.addEventListener("click", (e) => {
+    const image = e.target.closest(".composer-image-preview img");
+    if (!image) return;
+    haptic();
+    // Blur first so closing the viewer does not bring the keyboard back
+    document.activeElement?.blur();
+    import("./image-viewer.js").then(({ openImageViewer }) => openImageViewer(image.currentSrc || image.src));
   });
 
   document.getElementById("composer-add-image").addEventListener("click", () => {
